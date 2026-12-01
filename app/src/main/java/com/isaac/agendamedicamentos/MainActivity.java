@@ -3,6 +3,10 @@
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -29,7 +33,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements SensorEventListener {
 
     private static final int REQ_LOCATION_PERMISSION = 200;
 
@@ -43,6 +47,10 @@ public class MainActivity extends AppCompatActivity {
     private Medicamento medicamentoPendenteLocalizacao;
     private LocationManager locationManager;
 
+    private SensorManager sensorManager;
+    private Sensor giroscopio;
+    private long ultimoShake = 0;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -54,6 +62,10 @@ public class MainActivity extends AppCompatActivity {
         dao = new MedicamentoDAO(this);
         registroDoseDAO = new RegistroDoseDAO(this);
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+        if (sensorManager != null) {
+            giroscopio = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+        }
 
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, medicamentos);
         listMedicamentos.setAdapter(adapter);
@@ -86,6 +98,17 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         carregarMedicamentos();
+        if (sensorManager != null && giroscopio != null) {
+            sensorManager.registerListener(this, giroscopio, SensorManager.SENSOR_DELAY_NORMAL);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (sensorManager != null) {
+            sensorManager.unregisterListener(this);
+        }
     }
 
     private void carregarMedicamentos() {
@@ -144,7 +167,6 @@ public class MainActivity extends AppCompatActivity {
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 1, listener);
             Toast.makeText(this, "Obtendo localizacao...", Toast.LENGTH_SHORT).show();
 
-            // fallback: salva sem local apos tentativa
             listMedicamentos.postDelayed(() -> {
                 try {
                     locationManager.removeUpdates(listener);
@@ -199,5 +221,28 @@ public class MainActivity extends AppCompatActivity {
                 salvarRegistroDose(null);
             }
         }
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event.sensor.getType() != Sensor.TYPE_GYROSCOPE) return;
+        float x = Math.abs(event.values[0]);
+        float y = Math.abs(event.values[1]);
+        float z = Math.abs(event.values[2]);
+        float velocidade = x + y + z;
+        if (velocidade > 12f) {
+            long agora = System.currentTimeMillis();
+            if (agora - ultimoShake < 3000) return;
+            ultimoShake = agora;
+            if (!medicamentos.isEmpty()) {
+                Medicamento primeiro = medicamentos.get(0);
+                iniciarRegistroComLocalizacao(primeiro);
+                Toast.makeText(this, "Gesto detectado: registrando dose de " + primeiro.getNome(), Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 }
