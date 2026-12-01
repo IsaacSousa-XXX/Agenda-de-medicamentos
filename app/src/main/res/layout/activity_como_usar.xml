@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_app">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_header"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Como usar o app"
+                android:textColor="@color/white"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Guia rapido das funcionalidades"
+                android:textColor="#EAF1FF" />
+        </LinearLayout>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:background="@drawable/bg_card" android:textColor="@color/text_primary" android:textSize="15sp" android:text="1. Cadastrar medicamento\nToque em 'Cadastrar medicamento', preencha nome, dose, forma e observacoes. Voce pode tirar foto e gravar nota de voz." />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:textColor="@color/text_primary" android:textSize="15sp" android:text="2. Horarios e lembretes\nNo cadastro, toque em 'Adicionar horario'. O app agenda uma notificacao para lembrar voce." />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:textColor="@color/text_primary" android:textSize="15sp" android:text="3. Registrar dose tomada\nSegure no medicamento e escolha 'Marcar dose tomada'. O app salva data/hora e tenta pegar sua localizacao." />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:textColor="@color/text_primary" android:textSize="15sp" android:text="4. Balancar o celular\nAo balancar o celular na tela inicial, o app pergunta qual medicamento voce tomou e registra o escolhido." />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:textColor="@color/text_primary" android:textSize="15sp" android:text="5. Buscar na internet\nNo cadastro, digite o nome e toque em 'Buscar informacoes na internet'. O app consulta a OpenFDA e mostra informacoes." />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:textColor="@color/text_primary" android:textSize="15sp" android:text="6. Historico\nToque em 'Ver historico de doses' para ver o que foi tomado, quando e onde (se houver GPS)." />
+
+    </LinearLayout>
+</ScrollView>

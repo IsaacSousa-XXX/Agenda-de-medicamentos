@@ -99,6 +99,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         btnOuvirAudio.setOnClickListener(v -> tocarAudio());
         btnBuscarInfo.setOnClickListener(v -> buscarInformacoesInternet());
         btnSalvar.setOnClickListener(v -> salvar());
+        checarPermissaoNotificacao();
     }
 
     private void preencherCampos(Medicamento m) {
@@ -211,43 +212,45 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         txtInfoInternet.setText("Buscando informacoes na internet...");
         executor.execute(() -> {
             String resultado;
+            HttpURLConnection conn = null;
             try {
-                String q = URLEncoder.encode(nome, "UTF-8");
-                String urlStr = "https://api.fda.gov/drug/label.json?search=openfda.brand_name:\"" + q + "\"&limit=1";
+                String termo = nome.replace(" ", "_");
+                String q = URLEncoder.encode(termo, "UTF-8");
+                String urlStr = "https://pt.wikipedia.org/api/rest_v1/page/summary/" + q;
                 URL url = new URL(urlStr);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
-                conn.setConnectTimeout(8000);
-                conn.setReadTimeout(8000);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                conn.setRequestProperty("Accept", "application/json");
+                conn.setRequestProperty("User-Agent", "AgendaMedicamentos/1.0 (Android)");
 
                 int code = conn.getResponseCode();
                 BufferedReader br = new BufferedReader(new InputStreamReader(
-                        code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream()));
+                        code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream(), "UTF-8"));
                 StringBuilder sb = new StringBuilder();
                 String line;
                 while ((line = br.readLine()) != null) sb.append(line);
                 br.close();
-                conn.disconnect();
 
                 if (code >= 200 && code < 300) {
                     JSONObject json = new JSONObject(sb.toString());
-                    JSONArray results = json.optJSONArray("results");
-                    if (results != null && results.length() > 0) {
-                        JSONObject item = results.getJSONObject(0);
-                        String finalidade = primeiroTexto(item, "purpose");
-                        String uso = primeiroTexto(item, "indications_and_usage");
-                        if (finalidade == null) finalidade = "Nao informado";
-                        if (uso == null) uso = "Nao informado";
-                        resultado = "Fonte: OpenFDA\nFinalidade: " + limitar(finalidade, 180) +
-                                "\nUso: " + limitar(uso, 220);
+                    String titulo = json.optString("title", nome);
+                    String descricao = json.optString("extract", "");
+                    if (descricao == null || descricao.trim().isEmpty()) {
+                        resultado = "Encontrado na Wikipedia: " + titulo + "\nSem resumo disponivel.";
                     } else {
-                        resultado = "Nenhuma informacao encontrada na OpenFDA para esse nome.";
+                        resultado = "Fonte: Wikipedia (pt)\n" + titulo + "\n\n" + limitar(descricao, 500);
                     }
+                } else if (code == 404) {
+                    resultado = "Nao encontrei informacoes sobre '" + nome + "' na Wikipedia. Tente outro nome ou busque manualmente.";
                 } else {
-                    resultado = "Nao foi possivel buscar agora (codigo " + code + ").";
+                    resultado = "Nao foi possivel buscar agora (codigo " + code + "). Verifique sua conexao.";
                 }
             } catch (Exception e) {
-                resultado = "Erro ao buscar na internet. Verifique sua conexao.";
+                resultado = "Erro ao buscar na internet. Verifique sua conexao e tente novamente.";
+            } finally {
+                if (conn != null) conn.disconnect();
             }
 
             String finalResultado = resultado;
@@ -323,6 +326,14 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         atualizarTextoHorarios();
     }
 
+    private void checarPermissaoNotificacao() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 103);
+            }
+        }
+    }
+
     private void abrirSeletorHorario() {
         Calendar c = Calendar.getInstance();
         TimePickerDialog dialog = new TimePickerDialog(this, (view, hourOfDay, minute) -> {
@@ -335,7 +346,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
                 long id = horarioDAO.inserir(h);
                 h.setId(id);
                 AlarmeUtil.agendar(this, medicamentoEditando, h);
-                Toast.makeText(this, "Horario adicionado", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Horario adicionado e lembrete agendado", Toast.LENGTH_SHORT).show();
             }
             horariosPendentes.add(h);
             atualizarTextoHorarios();
@@ -382,7 +393,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
                 h.setId(hid);
                 AlarmeUtil.agendar(this, novo, h);
             }
-            Toast.makeText(this, "Medicamento salvo", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Medicamento salvo e lembretes agendados", Toast.LENGTH_SHORT).show();
         } else {
             medicamentoEditando.setNome(nome);
             medicamentoEditando.setDose(dose);

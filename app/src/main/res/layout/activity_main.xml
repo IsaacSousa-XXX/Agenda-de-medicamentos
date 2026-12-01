@@ -2,21 +2,39 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/bg_app"
     android:orientation="vertical"
     android:padding="16dp">
 
-    <TextView
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Meus medicamentos"
-        android:textSize="22sp"
-        android:textStyle="bold" />
+        android:background="@drawable/bg_header"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Agenda de Medicamentos"
+            android:textColor="@color/white"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Organize horarios, lembretes e doses tomadas"
+            android:textColor="#EAF1FF"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <Button
         android:id="@+id/btnNovoMedicamento"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="14dp"
         android:text="Cadastrar medicamento" />
 
     <Button
@@ -26,18 +44,28 @@
         android:layout_marginTop="8dp"
         android:text="Ver historico de doses" />
 
-    <TextView
+    <Button
+        android:id="@+id/btnComoUsar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="Toque para editar. Segure para opcoes."
+        android:text="Como usar o app" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Toque para editar • Segure para opcoes • Balance para registrar dose"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 
     <ListView
         android:id="@+id/listMedicamentos"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_weight="1" />
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="8dp" />
 
 </LinearLayout>

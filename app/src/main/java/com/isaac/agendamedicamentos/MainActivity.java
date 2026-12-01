@@ -10,8 +10,8 @@ import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.os.Build;
 import android.os.Bundle;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ListView;
 import android.widget.Toast;
@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import com.isaac.agendamedicamentos.adapter.MedicamentoAdapter;
 import com.isaac.agendamedicamentos.db.MedicamentoDAO;
 import com.isaac.agendamedicamentos.db.RegistroDoseDAO;
 import com.isaac.agendamedicamentos.model.Medicamento;
@@ -36,14 +37,16 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity implements SensorEventListener {
 
     private static final int REQ_LOCATION_PERMISSION = 200;
+    private static final int REQ_NOTIFICATION_PERMISSION = 201;
 
     private ListView listMedicamentos;
     private Button btnNovoMedicamento;
     private Button btnHistorico;
+    private Button btnComoUsar;
     private MedicamentoDAO dao;
     private RegistroDoseDAO registroDoseDAO;
     private final List<Medicamento> medicamentos = new ArrayList<>();
-    private ArrayAdapter<Medicamento> adapter;
+    private MedicamentoAdapter adapter;
     private Medicamento medicamentoPendenteLocalizacao;
     private LocationManager locationManager;
 
@@ -59,6 +62,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         listMedicamentos = findViewById(R.id.listMedicamentos);
         btnNovoMedicamento = findViewById(R.id.btnNovoMedicamento);
         btnHistorico = findViewById(R.id.btnHistorico);
+        btnComoUsar = findViewById(R.id.btnComoUsar);
         dao = new MedicamentoDAO(this);
         registroDoseDAO = new RegistroDoseDAO(this);
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
@@ -67,18 +71,14 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             giroscopio = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
         }
 
-        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, medicamentos);
+        adapter = new MedicamentoAdapter(this, medicamentos);
         listMedicamentos.setAdapter(adapter);
 
-        btnNovoMedicamento.setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, CadastroMedicamentoActivity.class);
-            startActivity(intent);
-        });
+        solicitarPermissaoNotificacao();
 
-        btnHistorico.setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, HistoricoActivity.class);
-            startActivity(intent);
-        });
+        btnNovoMedicamento.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, CadastroMedicamentoActivity.class)));
+        btnHistorico.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, HistoricoActivity.class)));
+        btnComoUsar.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, ComoUsarActivity.class)));
 
         listMedicamentos.setOnItemClickListener((parent, view, position, id) -> {
             Medicamento selecionado = medicamentos.get(position);
@@ -88,8 +88,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         });
 
         listMedicamentos.setOnItemLongClickListener((parent, view, position, id) -> {
-            Medicamento selecionado = medicamentos.get(position);
-            mostrarOpcoes(selecionado);
+            mostrarOpcoes(medicamentos.get(position));
             return true;
         });
     }
@@ -131,9 +130,26 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 .show();
     }
 
+    private void mostrarSelecaoMedicamentoPorShake() {
+        if (medicamentos.isEmpty()) {
+            Toast.makeText(this, "Cadastre um medicamento primeiro", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] nomes = new String[medicamentos.size()];
+        for (int i = 0; i < medicamentos.size(); i++) {
+            nomes[i] = medicamentos.get(i).getNome();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Qual medicamento voce tomou?")
+                .setItems(nomes, (dialog, which) -> iniciarRegistroComLocalizacao(medicamentos.get(which)))
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
     private void iniciarRegistroComLocalizacao(Medicamento medicamento) {
         medicamentoPendenteLocalizacao = medicamento;
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION_PERMISSION);
             return;
         }
@@ -149,9 +165,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         try {
             Location ultima = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-            if (ultima == null) {
-                ultima = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-            }
+            if (ultima == null) ultima = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
             if (ultima != null) {
                 salvarRegistroDose(ultima);
                 return;
@@ -168,12 +182,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             Toast.makeText(this, "Obtendo localizacao...", Toast.LENGTH_SHORT).show();
 
             listMedicamentos.postDelayed(() -> {
-                try {
-                    locationManager.removeUpdates(listener);
-                } catch (Exception ignored) {}
-                if (medicamentoPendenteLocalizacao != null) {
-                    salvarRegistroDose(null);
-                }
+                try { locationManager.removeUpdates(listener); } catch (Exception ignored) {}
+                if (medicamentoPendenteLocalizacao != null) salvarRegistroDose(null);
             }, 4000);
         } catch (Exception e) {
             salvarRegistroDose(null);
@@ -188,14 +198,13 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         RegistroDose registro = new RegistroDose();
         registro.setMedicamentoId(medicamento.getId());
         registro.setNomeMedicamento(medicamento.getNome());
-        String dataHora = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(new Date());
-        registro.setDataHora(dataHora);
+        registro.setDataHora(new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(new Date()));
         if (location != null) {
             registro.setLatitude(location.getLatitude());
             registro.setLongitude(location.getLongitude());
         }
         registroDoseDAO.inserir(registro);
-        Toast.makeText(this, location != null ? "Dose registrada com localizacao" : "Dose registrada (sem localizacao)", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, location != null ? "Dose de " + medicamento.getNome() + " registrada com localizacao" : "Dose de " + medicamento.getNome() + " registrada", Toast.LENGTH_SHORT).show();
     }
 
     private void confirmarExclusao(Medicamento medicamento) {
@@ -211,6 +220,14 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 .show();
     }
 
+    private void solicitarPermissaoNotificacao() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION_PERMISSION);
+            }
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -219,6 +236,10 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 obterLocalizacaoESalvar();
             } else {
                 salvarRegistroDose(null);
+            }
+        } else if (requestCode == REQ_NOTIFICATION_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, "Notificacoes ativadas", Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -234,15 +255,10 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             long agora = System.currentTimeMillis();
             if (agora - ultimoShake < 3000) return;
             ultimoShake = agora;
-            if (!medicamentos.isEmpty()) {
-                Medicamento primeiro = medicamentos.get(0);
-                iniciarRegistroComLocalizacao(primeiro);
-                Toast.makeText(this, "Gesto detectado: registrando dose de " + primeiro.getNome(), Toast.LENGTH_SHORT).show();
-            }
+            runOnUiThread(this::mostrarSelecaoMedicamentoPorShake);
         }
     }
 
     @Override
-    public void onAccuracyChanged(Sensor sensor, int accuracy) {
-    }
+    public void onAccuracyChanged(Sensor sensor, int accuracy) { }
 }
