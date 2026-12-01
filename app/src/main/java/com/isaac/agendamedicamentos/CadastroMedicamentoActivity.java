@@ -27,11 +27,21 @@ import com.isaac.agendamedicamentos.model.Horario;
 import com.isaac.agendamedicamentos.model.Medicamento;
 import com.isaac.agendamedicamentos.util.AlarmeUtil;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class CadastroMedicamentoActivity extends AppCompatActivity {
 
@@ -40,9 +50,9 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     private static final int REQ_AUDIO_PERMISSION = 102;
 
     private EditText edtNome, edtDose, edtForma, edtObservacoes;
-    private TextView txtHorarios;
+    private TextView txtHorarios, txtInfoInternet;
     private ImageView imgMedicamento;
-    private Button btnSalvar, btnAdicionarHorario, btnTirarFoto, btnGravarAudio, btnOuvirAudio;
+    private Button btnSalvar, btnAdicionarHorario, btnTirarFoto, btnGravarAudio, btnOuvirAudio, btnBuscarInfo;
     private MedicamentoDAO dao;
     private HorarioDAO horarioDAO;
     private Medicamento medicamentoEditando;
@@ -51,6 +61,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     private String audioPathAtual;
     private MediaRecorder mediaRecorder;
     private boolean gravando = false;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,12 +73,14 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         edtForma = findViewById(R.id.edtForma);
         edtObservacoes = findViewById(R.id.edtObservacoes);
         txtHorarios = findViewById(R.id.txtHorarios);
+        txtInfoInternet = findViewById(R.id.txtInfoInternet);
         imgMedicamento = findViewById(R.id.imgMedicamento);
         btnSalvar = findViewById(R.id.btnSalvar);
         btnAdicionarHorario = findViewById(R.id.btnAdicionarHorario);
         btnTirarFoto = findViewById(R.id.btnTirarFoto);
         btnGravarAudio = findViewById(R.id.btnGravarAudio);
         btnOuvirAudio = findViewById(R.id.btnOuvirAudio);
+        btnBuscarInfo = findViewById(R.id.btnBuscarInfo);
 
         dao = new MedicamentoDAO(this);
         horarioDAO = new HorarioDAO(this);
@@ -84,6 +97,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         btnTirarFoto.setOnClickListener(v -> verificarPermissaoCamera());
         btnGravarAudio.setOnClickListener(v -> alternarGravacao());
         btnOuvirAudio.setOnClickListener(v -> tocarAudio());
+        btnBuscarInfo.setOnClickListener(v -> buscarInformacoesInternet());
         btnSalvar.setOnClickListener(v -> salvar());
     }
 
@@ -185,6 +199,75 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         } catch (Exception e) {
             Toast.makeText(this, "Erro ao tocar audio", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void buscarInformacoesInternet() {
+        String nome = edtNome.getText().toString().trim();
+        if (nome.isEmpty()) {
+            edtNome.setError("Informe o nome para buscar");
+            edtNome.requestFocus();
+            return;
+        }
+        txtInfoInternet.setText("Buscando informacoes na internet...");
+        executor.execute(() -> {
+            String resultado;
+            try {
+                String q = URLEncoder.encode(nome, "UTF-8");
+                String urlStr = "https://api.fda.gov/drug/label.json?search=openfda.brand_name:\"" + q + "\"&limit=1";
+                URL url = new URL(urlStr);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(8000);
+
+                int code = conn.getResponseCode();
+                BufferedReader br = new BufferedReader(new InputStreamReader(
+                        code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream()));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+                conn.disconnect();
+
+                if (code >= 200 && code < 300) {
+                    JSONObject json = new JSONObject(sb.toString());
+                    JSONArray results = json.optJSONArray("results");
+                    if (results != null && results.length() > 0) {
+                        JSONObject item = results.getJSONObject(0);
+                        String finalidade = primeiroTexto(item, "purpose");
+                        String uso = primeiroTexto(item, "indications_and_usage");
+                        if (finalidade == null) finalidade = "Nao informado";
+                        if (uso == null) uso = "Nao informado";
+                        resultado = "Fonte: OpenFDA\nFinalidade: " + limitar(finalidade, 180) +
+                                "\nUso: " + limitar(uso, 220);
+                    } else {
+                        resultado = "Nenhuma informacao encontrada na OpenFDA para esse nome.";
+                    }
+                } else {
+                    resultado = "Nao foi possivel buscar agora (codigo " + code + ").";
+                }
+            } catch (Exception e) {
+                resultado = "Erro ao buscar na internet. Verifique sua conexao.";
+            }
+
+            String finalResultado = resultado;
+            runOnUiThread(() -> txtInfoInternet.setText(finalResultado));
+        });
+    }
+
+    private String primeiroTexto(JSONObject item, String chave) {
+        JSONArray arr = item.optJSONArray(chave);
+        if (arr != null && arr.length() > 0) {
+            return arr.optString(0, null);
+        }
+        return null;
+    }
+
+    private String limitar(String texto, int max) {
+        if (texto == null) return "";
+        texto = texto.replaceAll("\\s+", " ").trim();
+        if (texto.length() <= max) return texto;
+        return texto.substring(0, max) + "...";
     }
 
     @Override
