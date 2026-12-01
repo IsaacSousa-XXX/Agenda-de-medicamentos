@@ -1,4 +1,4 @@
-﻿package com.isaac.agendamedicamentos.db;
+package com.isaac.agendamedicamentos.db;
 
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class BancoHelper extends SQLiteOpenHelper {
 
     public static final String NOME_BANCO = "agenda_medicamentos.db";
-    public static final int VERSAO = 2;
+    public static final int VERSAO = 3;
 
     public static final String TABELA_MEDICAMENTOS = "medicamentos";
     public static final String COL_ID = "id";
@@ -25,6 +25,14 @@ public class BancoHelper extends SQLiteOpenHelper {
     public static final String H_MINUTO = "minuto";
     public static final String H_ATIVO = "ativo";
 
+    public static final String TABELA_REGISTROS = "registros_dose";
+    public static final String R_ID = "id";
+    public static final String R_MEDICAMENTO_ID = "medicamento_id";
+    public static final String R_NOME_MEDICAMENTO = "nome_medicamento";
+    public static final String R_DATA_HORA = "data_hora";
+    public static final String R_LATITUDE = "latitude";
+    public static final String R_LONGITUDE = "longitude";
+
     public BancoHelper(Context context) {
         super(context, NOME_BANCO, null, VERSAO);
     }
@@ -33,12 +41,16 @@ public class BancoHelper extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         criarTabelaMedicamentos(db);
         criarTabelaHorarios(db);
+        criarTabelaRegistros(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
             criarTabelaHorarios(db);
+        }
+        if (oldVersion < 3) {
+            criarTabelaRegistros(db);
         }
     }
 
@@ -62,6 +74,18 @@ public class BancoHelper extends SQLiteOpenHelper {
                 H_HORA + " INTEGER NOT NULL, " +
                 H_MINUTO + " INTEGER NOT NULL, " +
                 H_ATIVO + " INTEGER NOT NULL DEFAULT 1" +
+                ")";
+        db.execSQL(sql);
+    }
+
+    private void criarTabelaRegistros(SQLiteDatabase db) {
+        String sql = "CREATE TABLE IF NOT EXISTS " + TABELA_REGISTROS + " (" +
+                R_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                R_MEDICAMENTO_ID + " INTEGER, " +
+                R_NOME_MEDICAMENTO + " TEXT, " +
+                R_DATA_HORA + " TEXT, " +
+                R_LATITUDE + " REAL, " +
+                R_LONGITUDE + " REAL" +
                 ")";
         db.execSQL(sql);
     }

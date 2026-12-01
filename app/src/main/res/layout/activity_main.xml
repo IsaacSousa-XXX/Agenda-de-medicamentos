@@ -19,11 +19,18 @@
         android:layout_marginTop="12dp"
         android:text="Cadastrar medicamento" />
 
+    <Button
+        android:id="@+id/btnHistorico"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Ver historico de doses" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="Toque para editar. Segure para excluir."
+        android:text="Toque para editar. Segure para opcoes."
         android:textSize="13sp" />
 
     <ListView
