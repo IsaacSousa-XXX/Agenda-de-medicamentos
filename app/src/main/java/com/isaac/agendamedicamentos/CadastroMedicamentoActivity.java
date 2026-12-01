@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.widget.Button;
@@ -35,16 +37,20 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
 
     private static final int REQ_CAMERA = 100;
     private static final int REQ_CAMERA_PERMISSION = 101;
+    private static final int REQ_AUDIO_PERMISSION = 102;
 
     private EditText edtNome, edtDose, edtForma, edtObservacoes;
     private TextView txtHorarios;
     private ImageView imgMedicamento;
-    private Button btnSalvar, btnAdicionarHorario, btnTirarFoto;
+    private Button btnSalvar, btnAdicionarHorario, btnTirarFoto, btnGravarAudio, btnOuvirAudio;
     private MedicamentoDAO dao;
     private HorarioDAO horarioDAO;
     private Medicamento medicamentoEditando;
     private final List<Horario> horariosPendentes = new ArrayList<>();
     private String fotoPathAtual;
+    private String audioPathAtual;
+    private MediaRecorder mediaRecorder;
+    private boolean gravando = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,6 +66,8 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         btnSalvar = findViewById(R.id.btnSalvar);
         btnAdicionarHorario = findViewById(R.id.btnAdicionarHorario);
         btnTirarFoto = findViewById(R.id.btnTirarFoto);
+        btnGravarAudio = findViewById(R.id.btnGravarAudio);
+        btnOuvirAudio = findViewById(R.id.btnOuvirAudio);
 
         dao = new MedicamentoDAO(this);
         horarioDAO = new HorarioDAO(this);
@@ -74,6 +82,8 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
 
         btnAdicionarHorario.setOnClickListener(v -> abrirSeletorHorario());
         btnTirarFoto.setOnClickListener(v -> verificarPermissaoCamera());
+        btnGravarAudio.setOnClickListener(v -> alternarGravacao());
+        btnOuvirAudio.setOnClickListener(v -> tocarAudio());
         btnSalvar.setOnClickListener(v -> salvar());
     }
 
@@ -83,6 +93,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         edtForma.setText(m.getForma());
         edtObservacoes.setText(m.getObservacoes());
         fotoPathAtual = m.getFotoPath();
+        audioPathAtual = m.getAudioPath();
         carregarFoto(fotoPathAtual);
     }
 
@@ -112,6 +123,70 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         }
     }
 
+    private void alternarGravacao() {
+        if (gravando) {
+            pararGravacao();
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO_PERMISSION);
+            } else {
+                iniciarGravacao();
+            }
+        }
+    }
+
+    private void iniciarGravacao() {
+        try {
+            File dir = new File(getFilesDir(), "audios");
+            if (!dir.exists()) dir.mkdirs();
+            File arquivo = new File(dir, "nota_" + System.currentTimeMillis() + ".3gp");
+            audioPathAtual = arquivo.getAbsolutePath();
+
+            mediaRecorder = new MediaRecorder();
+            mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP);
+            mediaRecorder.setOutputFile(audioPathAtual);
+            mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AMR_NB);
+            mediaRecorder.prepare();
+            mediaRecorder.start();
+            gravando = true;
+            btnGravarAudio.setText("Parar gravacao");
+            Toast.makeText(this, "Gravando...", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            gravando = false;
+            audioPathAtual = null;
+            Toast.makeText(this, "Erro ao iniciar gravacao", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void pararGravacao() {
+        try {
+            mediaRecorder.stop();
+            mediaRecorder.release();
+        } catch (Exception ignored) {
+        }
+        mediaRecorder = null;
+        gravando = false;
+        btnGravarAudio.setText("Gravar nota de voz");
+        Toast.makeText(this, "Nota de voz salva", Toast.LENGTH_SHORT).show();
+    }
+
+    private void tocarAudio() {
+        if (audioPathAtual == null || audioPathAtual.trim().isEmpty()) {
+            Toast.makeText(this, "Nenhuma nota de voz", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            MediaPlayer player = new MediaPlayer();
+            player.setDataSource(audioPathAtual);
+            player.prepare();
+            player.start();
+            player.setOnCompletionListener(MediaPlayer::release);
+        } catch (Exception e) {
+            Toast.makeText(this, "Erro ao tocar audio", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -120,6 +195,12 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
                 abrirCamera();
             } else {
                 Toast.makeText(this, "Permissao da camera negada", Toast.LENGTH_SHORT).show();
+            }
+        } else if (requestCode == REQ_AUDIO_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                iniciarGravacao();
+            } else {
+                Toast.makeText(this, "Permissao do microfone negada", Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -204,8 +285,12 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             return;
         }
 
+        if (gravando) {
+            pararGravacao();
+        }
+
         if (medicamentoEditando == null) {
-            Medicamento novo = new Medicamento(null, nome, dose, forma, observacoes, fotoPathAtual, null);
+            Medicamento novo = new Medicamento(null, nome, dose, forma, observacoes, fotoPathAtual, audioPathAtual);
             long id = dao.inserir(novo);
             novo.setId(id);
             for (Horario h : horariosPendentes) {
@@ -221,9 +306,18 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             medicamentoEditando.setForma(forma);
             medicamentoEditando.setObservacoes(observacoes);
             medicamentoEditando.setFotoPath(fotoPathAtual);
+            medicamentoEditando.setAudioPath(audioPathAtual);
             dao.atualizar(medicamentoEditando);
             Toast.makeText(this, "Medicamento atualizado", Toast.LENGTH_SHORT).show();
         }
         finish();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (gravando) {
+            pararGravacao();
+        }
     }
 }
