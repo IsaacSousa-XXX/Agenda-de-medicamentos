@@ -1,4 +1,4 @@
-﻿# Agenda de Medicamentos
+# Agenda de Medicamentos
 
 Aplicativo Android em **Java + XML** para cadastrar medicamentos, definir horarios com lembretes e registrar doses tomadas. Projeto desenvolvido para a disciplina de Programacao III, usando recursos vistos em aula e recursos do aparelho.
 

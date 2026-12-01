@@ -1,4 +1,4 @@
-﻿package com.isaac.agendamedicamentos.db;
+package com.isaac.agendamedicamentos.db;
 
 import android.content.ContentValues;
 import android.content.Context;

@@ -1,4 +1,4 @@
-﻿package com.isaac.agendamedicamentos.model;
+package com.isaac.agendamedicamentos.model;
 
 import java.io.Serializable;
 

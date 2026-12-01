@@ -1,4 +1,4 @@
-﻿package com.isaac.agendamedicamentos.receiver;
+package com.isaac.agendamedicamentos.receiver;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;

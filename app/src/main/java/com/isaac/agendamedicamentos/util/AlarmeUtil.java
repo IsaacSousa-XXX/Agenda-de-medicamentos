@@ -1,4 +1,4 @@
-﻿package com.isaac.agendamedicamentos.util;
+package com.isaac.agendamedicamentos.util;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;

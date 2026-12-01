@@ -1,4 +1,4 @@
-﻿package com.isaac.agendamedicamentos;
+package com.isaac.agendamedicamentos;
 
 import android.Manifest;
 import android.app.TimePickerDialog;

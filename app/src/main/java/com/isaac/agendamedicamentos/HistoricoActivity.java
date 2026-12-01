@@ -1,4 +1,4 @@
-﻿package com.isaac.agendamedicamentos;
+package com.isaac.agendamedicamentos;
 
 import android.os.Bundle;
 import android.widget.ArrayAdapter;
