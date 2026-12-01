@@ -1,14 +1,22 @@
 ﻿package com.isaac.agendamedicamentos;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.os.Bundle;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ListView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.isaac.agendamedicamentos.db.MedicamentoDAO;
 import com.isaac.agendamedicamentos.db.RegistroDoseDAO;
@@ -23,6 +31,8 @@ import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
 
+    private static final int REQ_LOCATION_PERMISSION = 200;
+
     private ListView listMedicamentos;
     private Button btnNovoMedicamento;
     private Button btnHistorico;
@@ -30,6 +40,8 @@ public class MainActivity extends AppCompatActivity {
     private RegistroDoseDAO registroDoseDAO;
     private final List<Medicamento> medicamentos = new ArrayList<>();
     private ArrayAdapter<Medicamento> adapter;
+    private Medicamento medicamentoPendenteLocalizacao;
+    private LocationManager locationManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
         btnHistorico = findViewById(R.id.btnHistorico);
         dao = new MedicamentoDAO(this);
         registroDoseDAO = new RegistroDoseDAO(this);
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
 
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, medicamentos);
         listMedicamentos.setAdapter(adapter);
@@ -87,7 +100,7 @@ public class MainActivity extends AppCompatActivity {
                 .setTitle(medicamento.getNome())
                 .setItems(opcoes, (dialog, which) -> {
                     if (which == 0) {
-                        registrarDose(medicamento);
+                        iniciarRegistroComLocalizacao(medicamento);
                     } else if (which == 1) {
                         confirmarExclusao(medicamento);
                     }
@@ -95,14 +108,72 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void registrarDose(Medicamento medicamento) {
+    private void iniciarRegistroComLocalizacao(Medicamento medicamento) {
+        medicamentoPendenteLocalizacao = medicamento;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION_PERMISSION);
+            return;
+        }
+        obterLocalizacaoESalvar();
+    }
+
+    private void obterLocalizacaoESalvar() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            salvarRegistroDose(null);
+            return;
+        }
+
+        try {
+            Location ultima = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            if (ultima == null) {
+                ultima = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            }
+            if (ultima != null) {
+                salvarRegistroDose(ultima);
+                return;
+            }
+
+            LocationListener listener = new LocationListener() {
+                @Override
+                public void onLocationChanged(@NonNull Location location) {
+                    locationManager.removeUpdates(this);
+                    salvarRegistroDose(location);
+                }
+            };
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 1, listener);
+            Toast.makeText(this, "Obtendo localizacao...", Toast.LENGTH_SHORT).show();
+
+            // fallback: salva sem local apos tentativa
+            listMedicamentos.postDelayed(() -> {
+                try {
+                    locationManager.removeUpdates(listener);
+                } catch (Exception ignored) {}
+                if (medicamentoPendenteLocalizacao != null) {
+                    salvarRegistroDose(null);
+                }
+            }, 4000);
+        } catch (Exception e) {
+            salvarRegistroDose(null);
+        }
+    }
+
+    private void salvarRegistroDose(Location location) {
+        if (medicamentoPendenteLocalizacao == null) return;
+        Medicamento medicamento = medicamentoPendenteLocalizacao;
+        medicamentoPendenteLocalizacao = null;
+
         RegistroDose registro = new RegistroDose();
         registro.setMedicamentoId(medicamento.getId());
         registro.setNomeMedicamento(medicamento.getNome());
         String dataHora = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(new Date());
         registro.setDataHora(dataHora);
+        if (location != null) {
+            registro.setLatitude(location.getLatitude());
+            registro.setLongitude(location.getLongitude());
+        }
         registroDoseDAO.inserir(registro);
-        Toast.makeText(this, "Dose registrada", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, location != null ? "Dose registrada com localizacao" : "Dose registrada (sem localizacao)", Toast.LENGTH_SHORT).show();
     }
 
     private void confirmarExclusao(Medicamento medicamento) {
@@ -116,5 +187,17 @@ public class MainActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("Cancelar", null)
                 .show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_LOCATION_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                obterLocalizacaoESalvar();
+            } else {
+                salvarRegistroDose(null);
+            }
+        }
     }
 }
