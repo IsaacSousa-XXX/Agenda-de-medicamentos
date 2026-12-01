@@ -17,6 +17,22 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
+        <ImageView
+            android:id="@+id/imgMedicamento"
+            android:layout_width="160dp"
+            android:layout_height="160dp"
+            android:layout_marginTop="12dp"
+            android:background="#DDDDDD"
+            android:contentDescription="Foto do medicamento"
+            android:scaleType="centerCrop" />
+
+        <Button
+            android:id="@+id/btnTirarFoto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Tirar foto do medicamento" />
+
         <EditText
             android:id="@+id/edtNome"
             android:layout_width="match_parent"
