@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class BancoHelper extends SQLiteOpenHelper {
 
     public static final String NOME_BANCO = "agenda_medicamentos.db";
-    public static final int VERSAO = 1;
+    public static final int VERSAO = 2;
 
     public static final String TABELA_MEDICAMENTOS = "medicamentos";
     public static final String COL_ID = "id";
@@ -18,13 +18,32 @@ public class BancoHelper extends SQLiteOpenHelper {
     public static final String COL_FOTO_PATH = "foto_path";
     public static final String COL_AUDIO_PATH = "audio_path";
 
+    public static final String TABELA_HORARIOS = "horarios";
+    public static final String H_ID = "id";
+    public static final String H_MEDICAMENTO_ID = "medicamento_id";
+    public static final String H_HORA = "hora";
+    public static final String H_MINUTO = "minuto";
+    public static final String H_ATIVO = "ativo";
+
     public BancoHelper(Context context) {
         super(context, NOME_BANCO, null, VERSAO);
     }
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        String sql = "CREATE TABLE " + TABELA_MEDICAMENTOS + " (" +
+        criarTabelaMedicamentos(db);
+        criarTabelaHorarios(db);
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 2) {
+            criarTabelaHorarios(db);
+        }
+    }
+
+    private void criarTabelaMedicamentos(SQLiteDatabase db) {
+        String sql = "CREATE TABLE IF NOT EXISTS " + TABELA_MEDICAMENTOS + " (" +
                 COL_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 COL_NOME + " TEXT NOT NULL, " +
                 COL_DOSE + " TEXT, " +
@@ -36,9 +55,14 @@ public class BancoHelper extends SQLiteOpenHelper {
         db.execSQL(sql);
     }
 
-    @Override
-    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABELA_MEDICAMENTOS);
-        onCreate(db);
+    private void criarTabelaHorarios(SQLiteDatabase db) {
+        String sql = "CREATE TABLE IF NOT EXISTS " + TABELA_HORARIOS + " (" +
+                H_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                H_MEDICAMENTO_ID + " INTEGER NOT NULL, " +
+                H_HORA + " INTEGER NOT NULL, " +
+                H_MINUTO + " INTEGER NOT NULL, " +
+                H_ATIVO + " INTEGER NOT NULL DEFAULT 1" +
+                ")";
+        db.execSQL(sql);
     }
 }
